@@ -124,10 +124,45 @@ function createEmailTransporter() {
   });
 }
 
-const transporter = createEmailTransporter();
+async function getTransporterForSend() {
+  const emailUser = process.env.EMAIL_USER || '';
+  const emailPass = process.env.EMAIL_PASS || '';
+  const smtpHost = process.env.SMTP_HOST || '';
+  const smtpPort = Number(process.env.SMTP_PORT || 0);
+  const smtpSecure = String(process.env.SMTP_SECURE || 'false').toLowerCase() === 'true';
+  const forceIpv4 = String(process.env.SMTP_FORCE_IPV4 || 'false').toLowerCase() === 'true';
+
+  if (smtpHost && smtpPort && emailUser && emailPass) {
+    let connectHost = smtpHost;
+
+    if (forceIpv4) {
+      try {
+        const ipv4List = await dns.promises.resolve4(smtpHost);
+        if (ipv4List.length > 0) {
+          connectHost = ipv4List[0];
+          console.log(`[SMTP] Using IPv4 ${connectHost} for host ${smtpHost}`);
+        }
+      } catch (dnsErr) {
+        console.error('[SMTP] IPv4 resolve failed, using hostname:', dnsErr.message);
+      }
+    }
+
+    return nodemailer.createTransport({
+      host: connectHost,
+      port: smtpPort,
+      secure: smtpSecure,
+      auth: { user: emailUser, pass: emailPass },
+      tls: { servername: smtpHost },
+      family: 4
+    });
+  }
+
+  return createEmailTransporter();
+}
 
 function sendEmailInBackground(mailOptions, successLog, failureLog) {
-  transporter.sendMail(mailOptions)
+  getTransporterForSend()
+    .then((transporter) => transporter.sendMail(mailOptions))
     .then(() => console.log(successLog))
     .catch((mailError) => console.error(failureLog, mailError.message));
 }
