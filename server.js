@@ -161,6 +161,34 @@ async function getTransporterForSend() {
 }
 
 function sendEmailInBackground(mailOptions, successLog, failureLog) {
+  const resendApiKey = process.env.RESEND_API_KEY || '';
+  const resendFrom = process.env.RESEND_FROM || process.env.EMAIL_USER || '';
+
+  if (resendApiKey && resendFrom) {
+    fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendApiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        from: resendFrom,
+        to: [mailOptions.to],
+        subject: mailOptions.subject,
+        html: mailOptions.html
+      })
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          const body = await response.text();
+          throw new Error(`Resend API ${response.status}: ${body}`);
+        }
+        console.log(`${successLog} (via Resend API)`);
+      })
+      .catch((mailError) => console.error(`${failureLog} (Resend)`, mailError.message));
+    return;
+  }
+
   getTransporterForSend()
     .then((transporter) => transporter.sendMail(mailOptions))
     .then(() => console.log(successLog))
