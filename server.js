@@ -117,6 +117,12 @@ function createEmailTransporter() {
 
 const transporter = createEmailTransporter();
 
+function sendEmailInBackground(mailOptions, successLog, failureLog) {
+  transporter.sendMail(mailOptions)
+    .then(() => console.log(successLog))
+    .catch((mailError) => console.error(failureLog, mailError.message));
+}
+
 // 4. API Endpoint (Yahan React se data aayega)
 app.post('/api/enquiry', async (req, res) => {
   try {
@@ -154,13 +160,14 @@ app.post('/api/enquiry', async (req, res) => {
     await newEnquiry.save();
     console.log('[ENQUIRY] Saved to MongoDB:', newEnquiry._id.toString());
 
+    res.status(201).json({ message: 'Enquiry submitted successfully!' });
+
     const emailUser = process.env.EMAIL_USER || '';
-    const emailConfigured =
-      emailUser.includes('@') && !emailUser.includes('apki_real');
+    const emailConfigured = emailUser.includes('@') && !emailUser.includes('apki_real');
 
     if (emailConfigured && process.env.EMAIL_PASS) {
-      try {
-        await transporter.sendMail({
+      sendEmailInBackground(
+        {
           from: emailUser,
           to: process.env.EMAIL_RECEIVER || emailUser,
           subject: `New Enquiry from ${fullName}`,
@@ -175,16 +182,13 @@ app.post('/api/enquiry', async (req, res) => {
               <p><b>Message:</b> ${message}</p>
             </div>
           `
-        });
-        console.log('[ENQUIRY] Email sent successfully to:', process.env.EMAIL_RECEIVER || emailUser);
-      } catch (mailError) {
-        console.error('Email notification failed (enquiry saved):', mailError.message);
-      }
+        },
+        `[ENQUIRY] Email sent successfully to: ${process.env.EMAIL_RECEIVER || emailUser}`,
+        'Email notification failed (enquiry saved):'
+      );
     } else {
       console.log('[ENQUIRY] Email skipped: EMAIL_USER/EMAIL_PASS not configured.');
     }
-
-    res.status(201).json({ message: 'Enquiry submitted successfully!' });
 
   } catch (error) {
     console.error('Enquiry save failed:', error);
@@ -248,11 +252,13 @@ app.post('/api/quote', async (req, res) => {
     await newQuote.save();
     console.log('[QUOTE] Saved to MongoDB:', newQuote._id.toString());
 
+    res.status(201).json({ message: 'Quote request submitted successfully!' });
+
     const emailUser = process.env.EMAIL_USER || '';
     const emailConfigured = emailUser.includes('@') && !emailUser.includes('apki_real');
     if (emailConfigured && process.env.EMAIL_PASS) {
-      try {
-        await transporter.sendMail({
+      sendEmailInBackground(
+        {
           from: emailUser,
           to: process.env.EMAIL_RECEIVER || emailUser,
           subject: `New Quote Request from ${fullName}`,
@@ -270,16 +276,13 @@ app.post('/api/quote', async (req, res) => {
               <p><b>Consent:</b> ${consent ? 'Yes' : 'No'}</p>
             </div>
           `
-        });
-        console.log('[QUOTE] Email sent successfully to:', process.env.EMAIL_RECEIVER || emailUser);
-      } catch (mailError) {
-        console.error('[QUOTE] Email notification failed (quote saved):', mailError.message);
-      }
+        },
+        `[QUOTE] Email sent successfully to: ${process.env.EMAIL_RECEIVER || emailUser}`,
+        '[QUOTE] Email notification failed (quote saved):'
+      );
     } else {
       console.log('[QUOTE] Email skipped: EMAIL_USER/EMAIL_PASS not configured.');
     }
-
-    res.status(201).json({ message: 'Quote request submitted successfully!' });
   } catch (error) {
     console.error('Quote save failed:', error);
     res.status(500).json({ error: 'Server error, please try again.' });
