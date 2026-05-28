@@ -4,10 +4,17 @@ const cors = require('cors');
 const nodemailer = require('nodemailer');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const dns = require('dns');
 require('dotenv').config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+try {
+  dns.setDefaultResultOrder('ipv4first');
+} catch (err) {
+  console.warn('Could not set DNS result order to ipv4first:', err.message);
+}
 
 const isProduction = process.env.NODE_ENV === 'production';
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
@@ -102,12 +109,14 @@ function createEmailTransporter() {
       host: smtpHost,
       port: smtpPort,
       secure: smtpSecure,
+      family: 4,
       auth: { user: emailUser, pass: emailPass }
     });
   }
 
   return nodemailer.createTransport({
     service: 'gmail',
+    family: 4,
     auth: {
       user: emailUser,
       pass: emailPass
